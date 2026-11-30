@@ -1,6 +1,6 @@
 # Laravel Log Viewer
 
-A fast, clean log viewer for [Laravel for Rust](https://laravel.com/rust/docs) applications. Search, filter, and read the files your `daily` log channel writes, from the browser.
+A fast, clean log viewer for [Laravel Rust](https://laravel.com/rust/docs) applications. Search, filter, and read the files your `daily` log channel writes, from the browser.
 
 - Browse every log file in your logs directory
 - Search entries, with matches highlighted
