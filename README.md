@@ -26,12 +26,9 @@ A fast, clean log viewer for [Laravel for Rust](https://laravel.com/rust/docs) a
 
 Add the crate to your application:
 
-```toml
-[dependencies]
-laravel-log-viewer = { git = "https://github.com/RanaMoizHaider/laravel-log-viewer" }
+```sh
+cargo add laravel-log-viewer
 ```
-
-It isn't on crates.io yet. While the repository is private, cargo needs access to GitHub, for example through your git credentials or `CARGO_NET_GIT_FETCH_WITH_CLI=true`.
 
 Register its service provider:
 
