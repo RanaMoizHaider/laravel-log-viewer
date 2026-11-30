@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Log Viewer</title>
+<style>
+  :root {
+    --bg: #fdfdfc;
+    --surface: #ffffff;
+    --subtle: #f7f7f5;
+    --text: #1b1b18;
+    --muted: #706f6c;
+    --faint: #a1a09a;
+    --line: rgba(26, 26, 0, 0.12);
+    --line-strong: rgba(26, 26, 0, 0.2);
+    --accent: #f53003;
+    --accent-soft: rgba(245, 48, 3, 0.08);
+    --error: #f53003;   --error-soft: rgba(245, 48, 3, 0.08);
+    --warning: #b45309; --warning-soft: rgba(217, 119, 6, 0.1);
+    --info: #1d6fd6;    --info-soft: rgba(29, 111, 214, 0.09);
+    --debug: #706f6c;   --debug-soft: rgba(26, 26, 0, 0.06);
+    --trace: #a1a09a;   --trace-soft: rgba(26, 26, 0, 0.04);
+    --shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(26, 26, 0, 0.04);
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  :root[data-theme="dark"] {
+    --bg: #0a0a0a; --surface: #161615; --subtle: #1b1b1a; --text: #ededec; --muted: #a1a09a; --faint: #62605b;
+    --line: #2a2a27; --line-strong: #3e3e3a; --accent: #ff4433; --accent-soft: rgba(255, 68, 51, 0.12);
+    --error: #ff5a4a; --error-soft: rgba(255, 90, 74, 0.12);
+    --warning: #f5b455; --warning-soft: rgba(245, 180, 85, 0.12);
+    --info: #6ea8ff; --info-soft: rgba(110, 168, 255, 0.12);
+    --debug: #a1a09a; --debug-soft: rgba(255, 255, 255, 0.06);
+    --trace: #62605b; --trace-soft: rgba(255, 255, 255, 0.04);
+    --shadow: 0 0 0 1px var(--line);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0a0a0a; --surface: #161615; --subtle: #1b1b1a; --text: #ededec; --muted: #a1a09a; --faint: #62605b;
+      --line: #2a2a27; --line-strong: #3e3e3a; --accent: #ff4433; --accent-soft: rgba(255, 68, 51, 0.12);
+      --error: #ff5a4a; --error-soft: rgba(255, 90, 74, 0.12);
+      --warning: #f5b455; --warning-soft: rgba(245, 180, 85, 0.12);
+      --info: #6ea8ff; --info-soft: rgba(110, 168, 255, 0.12);
+      --debug: #a1a09a; --debug-soft: rgba(255, 255, 255, 0.06);
+      --trace: #62605b; --trace-soft: rgba(255, 255, 255, 0.04);
+      --shadow: 0 0 0 1px var(--line);
+    }
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  svg { display: block; flex: none; }
+
+  /* ---------- Top bar ---------- */
+  .top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: saturate(1.4) blur(12px); border-bottom: 1px solid var(--line); }
+  .top-inner { display: flex; align-items: center; gap: 14px; max-width: 1360px; margin: 0 auto; padding: 0 24px; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -0.01em; font-size: 15px; }
+  .brand-mark { width: 26px; height: 26px; border-radius: 7px; background: var(--accent); display: grid; place-items: center; color: #fff; }
+  .brand small { color: var(--faint); font-weight: 500; }
+  .spacer { flex: 1; }
+  .icon-btn { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; color: var(--muted); transition: color .15s, border-color .15s; }
+  .icon-btn:hover { color: var(--text); border-color: var(--line-strong); }
+
+  /* ---------- Layout ---------- */
+  .shell { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 32px; max-width: 1360px; margin: 0 auto; padding: 28px 24px 64px; }
+  .shell { transition: grid-template-columns .22s ease, gap .22s ease; }
+  .shell nav { min-width: 0; overflow: hidden; transition: opacity .15s ease, visibility .22s; }
+  .shell.collapsed { grid-template-columns: 0 minmax(0, 1fr); gap: 0; }
+  .shell.collapsed nav { opacity: 0; visibility: hidden; }
+  .files-title { font-size: 12px; font-weight: 500; color: var(--faint); letter-spacing: .04em; text-transform: uppercase; padding: 0 10px 8px; }
+  .files { position: sticky; top: 88px; max-height: calc(100vh - 112px); overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+  .file { display: flex; flex-direction: column; gap: 1px; width: 100%; text-align: left; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--muted); transition: background .12s, color .12s; }
+  .file:hover { background: var(--subtle); color: var(--text); }
+  .file[aria-current="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+  .file b { font-weight: 500; font-size: 13.5px; color: var(--text); overflow-wrap: anywhere; }
+  .file small { font-size: 12px; color: var(--faint); }
+
+  /* ---------- Heading + controls ---------- */
+  .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+  .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .actions { display: flex; gap: 8px; }
+  .btn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 13px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-weight: 500; font-size: 13.5px; text-decoration: none; transition: border-color .15s, background .15s, color .15s; }
+  .btn:hover { border-color: var(--line-strong); }
+  .btn.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .btn.danger:hover { color: var(--error); border-color: var(--error); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn:disabled:hover { border-color: var(--line); }
+  .btn svg { color: var(--muted); } .btn.danger:hover svg { color: var(--error); }
+
+  .search { position: relative; margin-bottom: 14px; }
+  .search svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--faint); pointer-events: none; }
+  .search input { width: 100%; height: 44px; padding: 0 56px 0 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); outline: none; transition: border-color .15s, box-shadow .15s; }
+  .search input::placeholder { color: var(--faint); }
+  .search input:focus { border-color: var(--text); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .search kbd { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font: 500 11px var(--mono); color: var(--faint); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; background: var(--subtle); pointer-events: none; }
+
+  .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+  .toolbar .actions { flex: none; }
+  .levels { display: flex; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 3px; margin: -3px; }
+  .levels::-webkit-scrollbar { display: none; }
+  .level { flex: none; }
+  .level { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-weight: 500; font-size: 13px; text-transform: capitalize; transition: border-color .15s, background .15s, color .15s; }
+  .level:hover { border-color: var(--line-strong); color: var(--text); }
+  .level i { font-style: normal; font-variant-numeric: tabular-nums; color: var(--faint); font-weight: 400; }
+  .level[aria-pressed="true"] { color: var(--text); border-color: var(--text); background: var(--surface); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .c-error { color: var(--error); } .c-warning { color: var(--warning); } .c-info { color: var(--info); } .c-debug { color: var(--debug); } .c-trace { color: var(--trace); }
+  .sort { height: 32px; font-size: 13px; padding: 0 11px; }
+  .sort.icon-only { width: 32px; padding: 0; justify-content: center; }
+
+  /* ---------- Entries ---------- */
+  .list { border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
+  .entry + .entry { border-top: 1px solid var(--line); }
+  .row { display: grid; grid-template-columns: 92px 168px minmax(0, 1fr) 16px; gap: 14px; align-items: center; width: 100%; min-height: 46px; padding: 9px 16px; text-align: left; border: 0; background: none; transition: background .1s; }
+  .row:hover { background: var(--subtle); }
+  .badge { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; text-transform: capitalize; }
+  .badge.error { color: var(--error); } .badge.warning { color: var(--warning); } .badge.info { color: var(--info); } .badge.debug { color: var(--debug); } .badge.trace { color: var(--trace); }
+  .time { font: 12.5px var(--mono); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .time span { color: var(--faint); }
+  .time .num { display: none; min-width: 5ch; margin-right: 10px; text-align: right; color: var(--faint); }
+  .numbered .time .num { display: inline-block; }
+  .numbered .row { grid-template-columns: 92px 226px minmax(0, 1fr) 16px; }
+  .btn[aria-pressed="true"] { border-color: var(--text); }
+  .btn[aria-pressed="true"] svg { color: var(--text); }
+  .msg { font: 13px/1.5 var(--mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .chev { color: var(--faint); transition: transform .15s; }
+  .entry.open .chev { transform: rotate(90deg); }
+  .entry.open .row { background: var(--subtle); }
+  .entry.open .msg { white-space: pre-wrap; overflow: visible; }
+  .entry.is-error { box-shadow: inset 2px 0 0 var(--error); }
+  .entry.is-warning { box-shadow: inset 2px 0 0 var(--warning); }
+
+  .detail { display: none; padding: 4px 16px 18px; background: var(--subtle); }
+  .entry.open .detail { display: block; }
+  .facts { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 7px 16px; margin: 0 0 14px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 13px; }
+  .facts dt { color: var(--faint); } .facts dd { margin: 0; font: 12.5px var(--mono); overflow-wrap: anywhere; }
+  .code { position: relative; border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); }
+  .code pre { margin: 0; padding: 14px 16px; font: 12.5px/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; }
+  .copy { position: absolute; top: 8px; right: 8px; height: 28px; font-size: 12px; padding: 0 9px; }
+  mark { background: rgba(255, 200, 40, .38); color: inherit; border-radius: 3px; padding: 0 1px; }
+
+  /* ---------- States ---------- */
+  .state { text-align: center; padding: 72px 24px; color: var(--muted); }
+  .state h3 { margin: 12px 0 4px; font-size: 16px; font-weight: 600; color: var(--text); letter-spacing: -0.01em; }
+  .state p { margin: 0 auto; max-width: 380px; }
+  .state .art { width: 44px; height: 44px; margin: 0 auto; border-radius: 12px; display: grid; place-items: center; background: var(--subtle); box-shadow: var(--shadow); color: var(--faint); }
+  .state.bad .art { color: var(--error); background: var(--error-soft); box-shadow: none; }
+  .notice { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 14px; padding: 11px 14px; border-radius: 10px; background: var(--warning-soft); color: var(--warning); font-size: 13px; }
+  .skeleton { height: 46px; position: relative; overflow: hidden; }
+  .skeleton + .skeleton { border-top: 1px solid var(--line); }
+  .skeleton::after { content: ""; position: absolute; inset: 14px 16px; border-radius: 6px; background: linear-gradient(90deg, var(--subtle), var(--line), var(--subtle)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  @media (prefers-reduced-motion: reduce) { .skeleton::after { animation: none; } * { transition: none !important; } }
+
+  .pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; color: var(--muted); font-size: 13px; }
+  .pager .btns { display: flex; gap: 8px; }
+
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 12px); opacity: 0; pointer-events: none; padding: 9px 14px; border-radius: 9px; background: var(--text); color: var(--bg); font-size: 13px; font-weight: 500; transition: opacity .2s, transform .2s; z-index: 20; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 960px) {
+    .shell, .shell.collapsed { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 20px; }
+    .shell.collapsed nav { display: none; }
+    .shell.collapsed { gap: 0; }
+    .files { position: static; max-height: none; display: flex; gap: 8px; overflow-x: auto; margin: 0 -24px; padding: 0 24px 4px; }
+    .files-title { display: none; }
+    .file { flex: none; width: auto; min-width: 190px; box-shadow: var(--shadow); background: var(--surface); }
+  }
+  @media (max-width: 720px) {
+    .top-inner, .shell { padding-left: 16px; padding-right: 16px; }
+    .files { margin: 0 -16px; padding: 0 16px 4px; }
+    .row, .numbered .row { grid-template-columns: 80px minmax(0, 1fr) 16px; row-gap: 2px; }
+    .row .time { grid-column: 2; grid-row: 1; } .row .msg { grid-column: 1 / -1; grid-row: 2; }
+    .row .chev { grid-column: 3; grid-row: 1; }
+    .facts { grid-template-columns: 1fr; gap: 0; } .facts dd { margin-bottom: 8px; }
+    .search kbd { display: none; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <button class="icon-btn" id="sidebar-toggle" aria-label="Toggle sidebar" aria-controls="sidebar" title="Toggle sidebar ( [ )"></button>
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h13"/></svg>
+      </span>
+      Log Viewer <small>for Laravel</small>
+    </div>
+    <div class="spacer"></div>
+    <button class="icon-btn" id="theme" aria-label="Toggle theme" title="Toggle theme"></button>
+  </div>
+</header>
+
+<div class="shell" id="shell">
+  <nav aria-label="Log files" id="sidebar">
+    <div class="files-title">Files</div>
+    <div class="files" id="files"></div>
+  </nav>
+  <main id="view" aria-live="polite"></main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  const BASE = "__BASE__";
+  const LEVELS = ["error", "warning", "info", "debug", "trace"];
+  const state = { showNumbers: false, files: [], canDelete: false, file: null, search: "", levels: new Set(), direction: "desc", page: 1, data: null, error: null, loading: true };
+
+  /* ---- tiny helpers ---- */
+  const ICONS = {
+    search: '<path d="m21 21-4.3-4.3M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z"/>',
+    chevron: '<path d="m9 6 6 6-6 6"/>',
+    download: '<path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14"/>',
+    trash: '<path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/>',
+    sidebar: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
+    hash: '<path d="M5 9h14M5 15h14M10 4 8 20m8-16-2 16"/>',
+    sort: '<path d="M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3"/>',
+    file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Zm0 0v5h5"/>',
+    alert: '<path d="M12 8v5m0 3.5h.01M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8.5h.01"/>'
+  };
+  const icon = (name, size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+  const el = (tag, props = {}, ...kids) => {
+    const { html, ...rest } = props;
+    const node = Object.assign(document.createElement(tag), rest);
+    if (html) node.innerHTML = html;
+    for (const kid of kids.flat()) if (kid != null) node.append(kid);
+    return node;
+  };
+  const size = (b) => b < 1024 ? b + " B" : b < 1048576 ? (b / 1024).toFixed(1) + " KB" : (b / 1048576).toFixed(1) + " MB";
+  const $ = (id) => document.getElementById(id);
+  // The framework's CSRF protection expects the XSRF-TOKEN cookie echoed back in a header on writes.
+  const xsrf = () => {
+    const match = document.cookie.split("; ").find((c) => c.startsWith("XSRF-TOKEN="));
+    return match ? decodeURIComponent(match.slice("XSRF-TOKEN=".length)) : "";
+  };
+  const api = async (path, options = {}) => {
+    const headers = { Accept: "application/json", ...(options.headers || {}) };
+    if (options.method && options.method !== "GET") headers["X-XSRF-TOKEN"] = xsrf();
+    const response = await fetch(BASE + "/api" + path, { ...options, headers, credentials: "same-origin" });
+    if (!response.ok) throw new Error(response.status === 403 ? "You are not allowed to do that." : response.status === 404 ? "That log file no longer exists." : response.status === 419 ? "Your session expired. Reload the page and try again." : "Request failed (" + response.status + ").");
+    return response.json();
+  };
+  let toastTimer;
+  const toast = (text) => { const t = $("toast"); t.textContent = text; t.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 1800); };
+
+  const sidebar = { collapsed: false };
+  try { sidebar.collapsed = localStorage.getItem("log-viewer-sidebar") === "collapsed"; } catch {}
+  const paintSidebar = () => {
+    $("shell").classList.toggle("collapsed", sidebar.collapsed);
+    const toggle = $("sidebar-toggle");
+    toggle.innerHTML = icon("sidebar", 17);
+    toggle.setAttribute("aria-expanded", String(!sidebar.collapsed));
+    toggle.setAttribute("aria-label", sidebar.collapsed ? "Show sidebar" : "Hide sidebar");
+  };
+  const toggleSidebar = () => { sidebar.collapsed = !sidebar.collapsed; try { localStorage.setItem("log-viewer-sidebar", sidebar.collapsed ? "collapsed" : "open"); } catch {} paintSidebar(); };
+  $("sidebar-toggle").onclick = toggleSidebar;
+  paintSidebar();
+
+  try { state.showNumbers = localStorage.getItem("log-viewer-numbers") === "1"; } catch {}
+
+  /* ---- theme ---- */
+  const root = document.documentElement;
+  const isDark = () => root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  const paintTheme = () => { $("theme").innerHTML = icon(isDark() ? "sun" : "moon", 17); };
+  try { const saved = localStorage.getItem("log-viewer-theme"); if (saved) root.dataset.theme = saved; } catch {}
+  $("theme").onclick = () => { root.dataset.theme = isDark() ? "light" : "dark"; try { localStorage.setItem("log-viewer-theme", root.dataset.theme); } catch {} paintTheme(); };
+  paintTheme();
+
+  /* ---- formatting ---- */
+  const when = (iso, index) => {
+    const d = new Date(iso);
+    const num = el("span", { className: "num", textContent: "#" + index });
+    if (isNaN(d)) return el("span", { className: "time" }, num, iso);
+    const day = d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    const t = d.toLocaleTimeString([], { hour12: false });
+    return el("span", { className: "time" }, num, el("span", { textContent: day + " " }), t + "." + String(d.getMilliseconds()).padStart(3, "0"));
+  };
+  const highlight = (text) => {
+    const term = state.search.trim();
+    if (!term) return [text];
+    const out = [], lower = text.toLowerCase(), needle = term.toLowerCase();
+    let at = 0, hit;
+    while ((hit = lower.indexOf(needle, at)) !== -1) {
+      out.push(text.slice(at, hit), el("mark", { textContent: text.slice(hit, hit + needle.length) }));
+      at = hit + needle.length;
+    }
+    out.push(text.slice(at));
+    return out;
+  };
+  const stateBlock = (kind, iconName, title, text) => el("div", { className: "state " + kind }, el("div", { className: "art", html: icon(iconName, 20) }), el("h3", { textContent: title }), text ? el("p", { textContent: text }) : null);
+
+  /* ---- file list ---- */
+  function renderFiles() {
+    const box = $("files"); box.replaceChildren();
+    for (const file of state.files) {
+      const button = el("button", { className: "file" }, el("b", { textContent: file.name }), el("small", { textContent: size(file.size) + " · " + new Date(file.modified * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) }));
+      button.setAttribute("aria-current", String(file.name === state.file));
+      button.onclick = () => { state.file = file.name; state.page = 1; state.data = null; state.loading = true; renderFiles(); renderView(); load(); };
+      box.append(button);
+    }
+  }
+
+  /* ---- entries ---- */
+  function entryNode(entry) {
+    const row = el("button", { className: "row" },
+      el("span", { className: "badge " + entry.level }, el("span", { className: "dot" }), entry.level),
+      when(entry.timestamp, entry.index),
+      el("span", { className: "msg" }, highlight(entry.message)),
+      el("span", { className: "chev", html: icon("chevron", 14) }));
+    row.setAttribute("aria-expanded", "false");
+
+    const facts = el("dl", { className: "facts" });
+    const add = (k, v) => { if (v) facts.append(el("dt", { textContent: k }), el("dd", { textContent: v })); };
+    add("Timestamp", entry.timestamp); add("Target", entry.target); add("Request", entry.request_id); add("Context", entry.context); add("Entry", "#" + entry.index);
+
+    const copy = el("button", { className: "btn copy", html: icon("copy", 13) + " Copy" });
+    copy.onclick = async (event) => { event.stopPropagation(); try { await navigator.clipboard.writeText(entry.text); toast("Entry copied"); } catch { toast("Couldn’t copy"); } };
+    const detail = el("div", { className: "detail" }, facts, el("div", { className: "code" }, copy, el("pre", {}, highlight(entry.text))));
+
+    const box = el("div", { className: "entry is-" + entry.level }, row, detail);
+    row.onclick = () => { const open = box.classList.toggle("open"); row.setAttribute("aria-expanded", String(open)); };
+    return box;
+  }
+
+  function renderView() {
+    const view = $("view"); view.replaceChildren();
+
+    if (state.error) { view.append(stateBlock("bad", "alert", "Something went wrong", state.error)); return; }
+    if (!state.loading && !state.files.length) { view.append(stateBlock("", "file", "No log files yet", "Files appear here once your application writes to the daily log channel.")); return; }
+    if (!state.file) { return; }
+
+    const data = state.data;
+
+    // heading
+    const meta = state.files.find((f) => f.name === state.file);
+    const head = el("div", { className: "page-head" },
+      el("div", {}, el("h2", { textContent: state.file }), el("div", { className: "meta", textContent: meta ? size(meta.size) + (data ? " · " + data.total + (data.total === 1 ? " entry" : " entries") : "") : "" })),
+      (() => {
+        const actions = el("div", { className: "actions" });
+        actions.append(el("a", { className: "btn", href: BASE + "/api/files/" + encodeURIComponent(state.file) + "/download", html: icon("download", 15) + " Download" }));
+        if (state.canDelete) {
+          const del = el("button", { className: "btn danger", html: icon("trash", 15) + " Delete" });
+          del.onclick = async () => {
+            if (!confirm("Delete " + state.file + "? This cannot be undone.")) return;
+            try { await api("/files/" + encodeURIComponent(state.file), { method: "DELETE" }); state.file = null; state.data = null; toast("File deleted"); await boot(); } catch (e) { toast(e.message); }
+          };
+          actions.append(del);
+        }
+        return actions;
+      })());
+    view.append(head);
+
+    // search
+    const input = el("input", { type: "search", placeholder: "Search messages, fields, request ids…", value: state.search, autocomplete: "off", spellcheck: false });
+    input.id = "search"; input.setAttribute("aria-label", "Search this file");
+    let timer; input.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { state.search = input.value; state.page = 1; load(true); }, 220); };
+    view.append(el("div", { className: "search", html: icon("search", 16) }, input, el("kbd", { textContent: "/" })));
+
+    // levels + sort
+    const levels = el("div", { className: "levels", role: "group" });
+    levels.setAttribute("aria-label", "Filter by level");
+    for (const level of LEVELS) {
+      const chip = el("button", { className: "level" }, el("span", { className: "dot c-" + level }), level, el("i", { textContent: data ? data.levels[level] : "–" }));
+      chip.setAttribute("aria-pressed", String(state.levels.has(level)));
+      chip.onclick = () => { state.levels.has(level) ? state.levels.delete(level) : state.levels.add(level); state.page = 1; load(); };
+      levels.append(chip);
+    }
+    const newest = state.direction === "desc";
+    const sort = el("button", { className: "btn sort", html: icon("sort", 14) + (newest ? " New" : " Old") });
+    sort.title = newest ? "Newest first (click for oldest first)" : "Oldest first (click for newest first)";
+    sort.setAttribute("aria-label", sort.title);
+    sort.onclick = () => { state.direction = state.direction === "desc" ? "asc" : "desc"; state.page = 1; load(); };
+    const numbers = el("button", { className: "btn sort icon-only", html: icon("hash", 14) });
+    numbers.title = "Show entry numbers"; numbers.setAttribute("aria-label", "Show entry numbers");
+    numbers.setAttribute("aria-pressed", String(state.showNumbers));
+    numbers.onclick = () => { state.showNumbers = !state.showNumbers; try { localStorage.setItem("log-viewer-numbers", state.showNumbers ? "1" : "0"); } catch {} renderView(); };
+    view.append(el("div", { className: "toolbar" }, levels, el("div", { className: "actions" }, numbers, sort)));
+
+    // list
+    if (data && data.truncated) view.append(el("div", { className: "notice", html: icon("info", 16) + "<span>This file is large, so only its most recent part is shown. Download it to read the rest.</span>" }));
+
+    if (!data) {
+      const list = el("div", { className: "list" });
+      for (let i = 0; i < 8; i++) list.append(el("div", { className: "skeleton" }));
+      view.append(list);
+      return;
+    }
+    if (!data.entries.length) { view.append(el("div", { className: "list" }, stateBlock("", "search", "No entries found", state.search || state.levels.size ? "Try a different search or clear the level filters." : "This file has no log entries yet."))); return; }
+
+    const list = el("div", { className: "list" + (state.showNumbers ? " numbered" : "") });
+    for (const entry of data.entries) list.append(entryNode(entry));
+    view.append(list);
+
+    // pager
+    const prev = el("button", { className: "btn", textContent: "Previous", disabled: data.page <= 1 });
+    const next = el("button", { className: "btn", textContent: "Next", disabled: data.page >= data.last_page });
+    prev.onclick = () => { state.page--; load(); window.scrollTo({ top: 0 }); };
+    next.onclick = () => { state.page++; load(); window.scrollTo({ top: 0 }); };
+    const first = (data.page - 1) * data.per_page + 1;
+    view.append(el("div", { className: "pager" }, el("span", { textContent: "Showing " + first + "–" + Math.min(first + data.entries.length - 1, data.total) + " of " + data.total }), el("div", { className: "btns" }, prev, next)));
+  }
+
+  /* ---- data ---- */
+  let token = 0;
+  async function load(keepFocus) {
+    if (!state.file) { state.loading = false; renderView(); return; }
+    const mine = ++token;
+    const params = new URLSearchParams({ page: state.page, direction: state.direction, per_page: 25 });
+    if (state.search.trim()) params.set("search", state.search.trim());
+    if (state.levels.size) params.set("levels", [...state.levels].join(","));
+    try {
+      const data = await api("/files/" + encodeURIComponent(state.file) + "?" + params);
+      if (mine !== token) return;
+      state.data = data; state.page = data.page; state.error = null;
+    } catch (e) { if (mine !== token) return; state.error = e.message; }
+    state.loading = false;
+    renderView();
+    if (keepFocus) { const i = $("search"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
+  }
+
+  async function boot() {
+    try {
+      const { files, can_delete } = await api("/files");
+      state.files = files; state.canDelete = can_delete; state.error = null;
+      if (!files.some((f) => f.name === state.file)) state.file = files[0] ? files[0].name : null;
+    } catch (e) { state.error = e.message; }
+    renderFiles(); renderView(); await load();
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "[" && !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) toggleSidebar();
+    if (event.key === "/" && !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) { const i = $("search"); if (i) { event.preventDefault(); i.focus(); } }
+    if (event.key === "Escape" && document.activeElement && document.activeElement.id === "search") document.activeElement.blur();
+  });
+
+  renderView();
+  boot();
+})();
+</script>
+</body>
+</html>
