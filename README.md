@@ -19,7 +19,7 @@ A fast, clean log viewer for [Laravel Rust](https://laravel.com/rust/docs) appli
 ## Requirements
 
 - Rust 1.99 or newer (the framework's own requirement)
-- `laravel-rust = "=0.1.0"`
+- `laravel-rust = "^0.1.0"`
 - A `daily` log channel, so there are files to read (see [Logging](#logging))
 
 ## Quick start
