@@ -213,7 +213,7 @@
 (() => {
   const BASE = "__BASE__";
   const LEVELS = ["error", "warning", "info", "debug", "trace"];
-  const state = { showNumbers: false, files: [], canDelete: false, file: null, search: "", levels: new Set(), direction: "desc", page: 1, data: null, error: null, loading: true };
+  const state = { showNumbers: false, dailyChannel: true, directory: "", files: [], canDelete: false, file: null, search: "", levels: new Set(), direction: "desc", page: 1, data: null, error: null, loading: true };
 
   /* ---- tiny helpers ---- */
   const ICONS = {
@@ -302,6 +302,20 @@
   };
   const stateBlock = (kind, iconName, title, text) => el("div", { className: "state " + kind }, el("div", { className: "art", html: icon(iconName, 20) }), el("h3", { textContent: title }), text ? el("p", { textContent: text }) : null);
 
+  function emptyFiles() {
+    const block = stateBlock("", "file", "No log files yet",
+      state.dailyChannel ? "Files appear in the folder below as soon as your application logs something." : "Your application isn\u2019t writing log files, because the daily log channel is off.");
+    const hint = el("p", { style: "margin-top:14px" });
+    if (state.dailyChannel) {
+      hint.append(el("code", { textContent: state.directory }));
+    } else {
+      hint.append("Add it to your ", el("code", { textContent: ".env" }), " and restart the app:");
+      hint.append(el("pre", { textContent: "LOG_CHANNEL=daily,stderr", style: "margin:10px auto 0;width:max-content;max-width:100%;text-align:left;padding:10px 14px;border-radius:8px;background:var(--subtle);box-shadow:var(--shadow);font:12.5px var(--mono)" }));
+    }
+    block.append(hint);
+    return block;
+  }
+
   /* ---- file list ---- */
   function renderFiles() {
     const box = $("files"); box.replaceChildren();
@@ -339,7 +353,7 @@
     const view = $("view"); view.replaceChildren();
 
     if (state.error) { view.append(stateBlock("bad", "alert", "Something went wrong", state.error)); return; }
-    if (!state.loading && !state.files.length) { view.append(stateBlock("", "file", "No log files yet", "Files appear here once your application writes to the daily log channel.")); return; }
+    if (!state.loading && !state.files.length) { view.append(emptyFiles()); return; }
     if (!state.file) { return; }
 
     const data = state.data;
@@ -433,8 +447,8 @@
 
   async function boot() {
     try {
-      const { files, can_delete } = await api("/files");
-      state.files = files; state.canDelete = can_delete; state.error = null;
+      const { files, can_delete, daily_channel, directory } = await api("/files");
+      state.files = files; state.canDelete = can_delete; state.dailyChannel = daily_channel; state.directory = directory; state.error = null;
       if (!files.some((f) => f.name === state.file)) state.file = files[0] ? files[0].name : null;
     } catch (e) { state.error = e.message; }
     renderFiles(); renderView(); await load();

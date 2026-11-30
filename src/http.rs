@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use laravel::config::Section;
 use laravel::config::app::App;
-use laravel::config::logging::Logging;
+use laravel::config::logging::{Destination, Logging};
 use laravel::http::{File, Json, Next, Request, Response, middleware};
 use laravel::view::Html;
 use laravel::routing::{Params, Router};
@@ -59,9 +59,16 @@ async fn list_files(
     app: Section<App>,
     logging: Section<Logging>,
 ) -> laravel::Result<Json<Value>> {
-    let files = files::list(&directory(&config, &app, &logging))?;
+    let directory = directory(&config, &app, &logging);
+    let files = files::list(&directory)?;
+    let daily_channel = logging.channels.iter().any(|channel| channel.destination == Destination::Daily);
 
-    Ok(Json(json!({ "files": files, "can_delete": config.allow_delete })))
+    Ok(Json(json!({
+        "files": files,
+        "can_delete": config.allow_delete,
+        "daily_channel": daily_channel,
+        "directory": directory.canonicalize().unwrap_or(directory).display().to_string(),
+    })))
 }
 
 fn param(request: &Request, key: &str) -> Option<String> {

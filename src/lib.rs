@@ -1,14 +1,4 @@
-//! A log viewer for Laravel for Rust applications.
-//!
-//! Add the provider and open `/log-viewer`:
-//!
-//! ```ignore
-//! Application::configure()
-//!     .with_providers(|providers| { providers.add(laravel_log_viewer::LogViewerServiceProvider); })
-//!     .run()
-//! ```
-//!
-//! It reads the files the `daily` log channel writes, in either the `text` or the `json` format.
+#![doc = include_str!("../README.md")]
 
 mod files;
 mod http;
@@ -17,7 +7,7 @@ pub mod parser;
 use laravel::config::app::App;
 use laravel::config::{Config, Env};
 use laravel::container::Registrar;
-use laravel::foundation::ServiceProvider;
+use laravel::foundation::{ApplicationBuilder, ServiceProvider};
 use laravel::http::Request;
 
 pub use parser::Entry;
@@ -34,6 +24,7 @@ pub type Gate = fn(&Request, &App) -> bool;
 /// | `directory` | `LOG_VIEWER_DIRECTORY` | the logging config's `path` |
 /// | `max_file_bytes` | `LOG_VIEWER_MAX_FILE_BYTES` | 50 MB |
 /// | `allow_delete` | `LOG_VIEWER_ALLOW_DELETE` | `true` |
+#[derive(Clone)]
 pub struct LogViewerConfig {
     pub enabled: bool,
     /// The URL prefix of the page and its API.
@@ -93,5 +84,49 @@ impl ServiceProvider for LogViewerServiceProvider {
 
         let base = format!("/{}", config.path.trim_matches('/'));
         app.routing().web(move |route| http::routes(route, &base));
+    }
+}
+
+/// Adds the viewer to an application in one call.
+///
+/// ```ignore
+/// use laravel_log_viewer::LogViewerExt;
+///
+/// laravel::Application::configure().with_log_viewer().run()
+/// ```
+pub trait LogViewerExt: Sized {
+    /// Register the viewer with its default settings, which the `LOG_VIEWER_*` variables can change.
+    #[must_use]
+    fn with_log_viewer(self) -> Self;
+
+    /// Register the viewer and adjust its settings. The `LOG_VIEWER_*` variables still apply to
+    /// every field you don't change.
+    ///
+    /// Use this *instead of* [`with_log_viewer`](LogViewerExt::with_log_viewer), not as well.
+    ///
+    /// ```ignore
+    /// use laravel_log_viewer::LogViewerExt;
+    ///
+    /// laravel::Application::configure()
+    ///     .with_log_viewer_config(|viewer| {
+    ///         viewer.path = "/admin/logs".into();
+    ///         viewer.gate = |request, _app| request.header("x-admin-token") == Some("s3cret");
+    ///     })
+    ///     .run()
+    /// ```
+    #[must_use]
+    fn with_log_viewer_config(self, configure: impl FnOnce(&mut LogViewerConfig) + 'static) -> Self;
+}
+
+impl LogViewerExt for ApplicationBuilder {
+    fn with_log_viewer(self) -> Self {
+        self.with_log_viewer_config(|_| {})
+    }
+
+    fn with_log_viewer_config(self, configure: impl FnOnce(&mut LogViewerConfig) + 'static) -> Self {
+        self.with_providers(|providers| {
+            providers.add(LogViewerServiceProvider);
+        })
+        .with_config(move |config, _| configure(config.section_mut::<LogViewerConfig>()))
     }
 }

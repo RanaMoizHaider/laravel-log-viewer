@@ -22,31 +22,37 @@ A fast, clean log viewer for [Laravel for Rust](https://laravel.com/rust/docs) a
 - `laravel-rust = "=0.1.0"`
 - A `daily` log channel, so there are files to read (see [Logging](#logging))
 
-## Installation
+## Quick start
 
-Add the crate to your application:
+**1. Add the crate**
 
 ```sh
 cargo add laravel-log-viewer
 ```
 
-Register its service provider:
+**2. Register it.** One line on your application builder:
 
-```rust
+```rust,ignore
 use std::process::ExitCode;
 
 use laravel::Application;
+use laravel_log_viewer::LogViewerExt;
 
 fn main() -> ExitCode {
     Application::configure()
-        .with_providers(|providers| {
-            providers.add(laravel_log_viewer::LogViewerServiceProvider);
-        })
+        .with_log_viewer()
         .run()
 }
 ```
 
-Start the app and open **`/log-viewer`**.
+**3. Write logs to files.** In your `.env`, along with the `APP_ENV` and `APP_KEY` the framework already uses:
+
+```env
+APP_ENV=local
+LOG_CHANNEL=daily,stderr
+```
+
+Start the app and open **`/log-viewer`**. If anything is missing, the page tells you what, so an empty viewer is never a mystery.
 
 The viewer's routes use the framework's `web` middleware group, so your application needs an `APP_KEY`. If you don't have one yet, run `cargo run -- key:generate`.
 
@@ -60,7 +66,7 @@ LOG_CHANNEL=daily,stderr
 
 or in code:
 
-```rust
+```rust,ignore
 use laravel::config::logging::LogChannel;
 
 .with_config(|config, _| {
@@ -74,24 +80,23 @@ Both `LOG_FORMAT=text` (the default) and `LOG_FORMAT=json` are understood. A tex
 
 By default only the **`local`** environment can open the viewer. Every other environment gets a `403`, so installing the package can never expose your logs by accident.
 
-To allow people in other environments, give the viewer a gate. It runs on every request to the page and the API, and receives the request and the application's config:
+To allow people in other environments, give the viewer a gate. It runs on every request to the page and the API, and receives the request and the application's config. Use `with_log_viewer_config` *instead of* `with_log_viewer`:
 
-```rust
-use laravel_log_viewer::LogViewerConfig;
+```rust,ignore
+use laravel_log_viewer::LogViewerExt;
 
-.with_config(|config, _| {
-    config.set(LogViewerConfig {
-        gate: |request, app| {
+Application::configure()
+    .with_log_viewer_config(|viewer| {
+        viewer.gate = |request, app| {
             app.env.is_local() || request.header("x-admin-token") == Some("s3cret")
-        },
-        ..Default::default()
-    });
-})
+        };
+    })
+    .run()
 ```
 
 Replace the example check with whatever identifies your administrators. Anything you can read from the request works.
 
-> Setting the section in code replaces it as a whole, so the `LOG_VIEWER_*` variables below are ignored. Set the fields you need there, and leave the rest to `..Default::default()`.
+The same closure can change any other setting, such as `viewer.path = "/admin/logs".into()`. Fields you don't touch keep their defaults and the `LOG_VIEWER_*` variables below.
 
 ## Configuration
 
