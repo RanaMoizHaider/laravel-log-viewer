@@ -368,8 +368,8 @@
         if (state.canDelete) {
           const del = el("button", { className: "btn danger", html: icon("trash", 15) + " Delete" });
           del.onclick = async () => {
-            if (!confirm("Delete " + state.file + "? This cannot be undone.")) return;
-            try { await api("/files/" + encodeURIComponent(state.file), { method: "DELETE" }); state.file = null; state.data = null; toast("File deleted"); await boot(); } catch (e) { toast(e.message); }
+            if (!confirm("Delete " + state.file + "? This cannot be undone. A log written to in the last day is emptied instead of removed.")) return;
+            try { const r = await api("/files/" + encodeURIComponent(state.file), { method: "DELETE" }); state.file = null; state.data = null; toast(r.cleared ? "Log cleared (it is still being written to)" : "File deleted"); await boot(); } catch (e) { toast(e.message); }
           };
           actions.append(del);
         }

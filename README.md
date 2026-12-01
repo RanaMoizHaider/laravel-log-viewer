@@ -118,7 +118,7 @@ The page is a thin client over a small JSON API, under the viewer's path. It sit
 | `GET`    | `/api/files`                  | The log files, newest first, with their size and modified time. |
 | `GET`    | `/api/files/{name}`           | Entries of one file. |
 | `GET`    | `/api/files/{name}/download`  | The raw file, as a download. |
-| `DELETE` | `/api/files/{name}`           | Delete the file. Needs the CSRF token, like any other write. |
+| `DELETE` | `/api/files/{name}`           | Delete the file. A file written to in the last day is emptied instead, because the application is still logging to it. Needs the CSRF token, like any other write. |
 
 `GET /api/files/{name}` takes these query parameters:
 

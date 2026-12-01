@@ -108,9 +108,13 @@ fn split_spans(mut rest: &str) -> (String, &str) {
         if name.is_empty() || name.contains([' ', ':']) {
             break;
         }
-        let Some(close) = closing_brace(rest, open) else { break };
+        let Some(close) = closing_brace(rest, open) else {
+            break;
+        };
         let after = &rest[close + 1..];
-        let Some(after) = after.strip_prefix(':') else { break };
+        let Some(after) = after.strip_prefix(':') else {
+            break;
+        };
 
         spans.push(format!("{name}{{{}}}", &rest[open + 1..close]));
         rest = after.trim_start();
@@ -188,10 +192,26 @@ fn parse_json_line(line: &str) -> Option<Entry> {
     };
 
     let level = normalize_level(object.get("level")?.as_str()?)?;
-    let text_of = |key: &str| object.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
+    let text_of = |key: &str| {
+        object
+            .get(key)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
 
     let mut context = Vec::new();
-    for key in ["request", "command", "job", "scheduled_task", "tick", "workflow", "error", "fields", "context"] {
+    for key in [
+        "request",
+        "command",
+        "job",
+        "scheduled_task",
+        "tick",
+        "workflow",
+        "error",
+        "fields",
+        "context",
+    ] {
         if let Some(value) = object.get(key).filter(|value| !value.is_null()) {
             context.push(format!("{key}={value}"));
         }

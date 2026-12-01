@@ -70,8 +70,12 @@ impl ServiceProvider for LogViewerServiceProvider {
             enabled: env.get("LOG_VIEWER_ENABLED").unwrap_or(defaults.enabled),
             path: env.get("LOG_VIEWER_PATH").unwrap_or(defaults.path),
             directory: env.get::<String>("LOG_VIEWER_DIRECTORY").map(Into::into),
-            max_file_bytes: env.get("LOG_VIEWER_MAX_FILE_BYTES").unwrap_or(defaults.max_file_bytes),
-            allow_delete: env.get("LOG_VIEWER_ALLOW_DELETE").unwrap_or(defaults.allow_delete),
+            max_file_bytes: env
+                .get("LOG_VIEWER_MAX_FILE_BYTES")
+                .unwrap_or(defaults.max_file_bytes),
+            allow_delete: env
+                .get("LOG_VIEWER_ALLOW_DELETE")
+                .unwrap_or(defaults.allow_delete),
             gate: defaults.gate,
         });
     }
@@ -115,7 +119,8 @@ pub trait LogViewerExt: Sized {
     ///     .run()
     /// ```
     #[must_use]
-    fn with_log_viewer_config(self, configure: impl FnOnce(&mut LogViewerConfig) + 'static) -> Self;
+    fn with_log_viewer_config(self, configure: impl FnOnce(&mut LogViewerConfig) + 'static)
+    -> Self;
 }
 
 impl LogViewerExt for ApplicationBuilder {
@@ -123,7 +128,10 @@ impl LogViewerExt for ApplicationBuilder {
         self.with_log_viewer_config(|_| {})
     }
 
-    fn with_log_viewer_config(self, configure: impl FnOnce(&mut LogViewerConfig) + 'static) -> Self {
+    fn with_log_viewer_config(
+        self,
+        configure: impl FnOnce(&mut LogViewerConfig) + 'static,
+    ) -> Self {
         self.with_providers(|providers| {
             providers.add(LogViewerServiceProvider);
         })
