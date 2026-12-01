@@ -14,12 +14,12 @@ A fast, clean log viewer for [Laravel Rust](https://laravel.com/rust/docs) appli
 - Light and dark themes, keyboard friendly (`/` focuses search, `[` toggles the sidebar), works on mobile
 - One binary: the UI is embedded, with no Node build and nothing to publish
 
-> **Status:** early. It is built against `laravel-rust 0.1.0`, which is itself new, so expect the API to move with the framework.
+> **Status:** early. It is built against `laravel-rust 0.1.1`, which is itself new, so expect the API to move with the framework.
 
 ## Requirements
 
 - Rust 1.99 or newer (the framework's own requirement)
-- `laravel-rust = "^0.1.0"`
+- `laravel-rust = "^0.1.1"`
 - A `daily` log channel, so there are files to read (see [Logging](#logging))
 
 ## Quick start
