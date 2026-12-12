@@ -12,6 +12,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Requires `laravel-rust` 0.3.
 - Reading, parsing and searching a log file no longer runs on the threads that serve requests, and
   the parsed file is reused until its size or modified time changes.
 - Deleting a file that was written to in the last day empties it instead, so the application's open
