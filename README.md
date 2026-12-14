@@ -184,4 +184,4 @@ The parser has unit tests for the text and JSON formats and for multi-line entri
 
 ## License
 
-Released under the [MIT License](LICENSE).
+Released under the [MIT License](https://github.com/RanaMoizHaider/laravel-log-viewer/blob/main/LICENSE).
